@@ -1,8 +1,8 @@
 # pyjob: scheduled forecast refresh on Vercel
 
-`fishon_engine/` and `regions.py` are an **unmodified vendored copy** of Forecast Brain at
-`feat/window-ids` commit `998fe50` (engine 2.4.0, PR #9, not yet merged), taken with
-`git -C /workspace/fish-engine archive 998fe50 fishon_engine regions.py | tar -x -C web/pyjob`
+`fishon_engine/` and `regions.py` are an **unmodified vendored copy** of the forecast engine on
+`main` at commit `0ef902a` (engine 2.6.0, PRs #1 to #10 merged 11 Dec 2026), taken with
+`git archive 0ef902a fishon_engine regions.py | tar -x -C web/pyjob` from the repo root
 (`fishon_engine/spots.py` imports `regions` from the folder above the package).
 Do not edit it here; re-vendor from the engine repo instead.
 
