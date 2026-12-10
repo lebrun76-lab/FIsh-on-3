@@ -16,7 +16,7 @@ export default async function Home() {
   // before paint (layout.tsx), so neither flashes.
   return (
     <>
-    <div className="member-only"><MemberHome all={all} /></div>
+    <div className="member-only" data-no-contours="member"><MemberHome all={all} /></div>
     <div className="guest-only space-y-8 pt-6">
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-center">
         <div>

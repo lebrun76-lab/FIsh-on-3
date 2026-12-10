@@ -19,3 +19,16 @@ body { -webkit-tap-highlight-color: transparent; }
 html[data-auth="free"] .member-only, html[data-auth="paid"] .member-only { display: block; }
 html[data-auth="free"] .guest-only, html[data-auth="paid"] .guest-only { display: none; }
 html[data-auth="paid"] .free-only { display: none; }
+
+/* Faint depth contours behind the pages: LINZ depth contours (CC BY 4.0), Hauraki Gulf, 10/20/30/50 m.
+   Built by scripts/contours/build.py. Static, no animation. Off on the map screens (signed-in home,
+   spots map, rules map), which mark themselves with data-no-contours. */
+body {
+  background-image: url("/bg/hauraki-contours.svg");
+  background-repeat: repeat-y;
+  background-position: center top;
+  background-size: max(1400px, 100vw) auto;
+}
+body:has([data-no-contours="all"]),
+:root:is([data-auth="free"], [data-auth="paid"]) > body:has([data-no-contours="member"]) { background-image: none; }
+@media print { body { background-image: none; } }
