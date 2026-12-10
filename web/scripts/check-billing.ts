@@ -39,6 +39,8 @@ eq("isLiveKey", [FAKE.skLive, FAKE.rkLive, "pk_live_x", FAKE.skTest, FAKE.rkTest
 const PROD = { VERCEL_ENV: "production" };
 eq("live key on Production = live", (({ mode, ...r }) => [mode, "from" in r ? r.from : null])(resolveStripeKey({ ...PROD, STRIPE_LIVE_SECRET_KEY: FAKE.skLive })), ["live", "STRIPE_LIVE_SECRET_KEY"]);
 eq("rk_live_ on Production = live", resolveStripeKey({ ...PROD, STRIPE_LIVE_SECRET_KEY: FAKE.rkLive }).mode, "live");
+eq("rk_live_ with stray whitespace on Production = live, trimmed", (({ mode, ...r }) => [mode, "key" in r ? r.key : null])(resolveStripeKey({ ...PROD, STRIPE_LIVE_SECRET_KEY: `  ${FAKE.rkLive}\n` })), ["live", FAKE.rkLive]);
+eq("rk_live_ never accepted in a test mode copy", paymentMode({ STRIPE_LIVE_SECRET_KEY: FAKE.rkLive, STRIPE_TEST_SECRET_KEY: FAKE.skTest }), "refused");
 eq("live beats a test key on Production", resolveStripeKey({ ...PROD, STRIPE_LIVE_SECRET_KEY: FAKE.skLive, STRIPE_TEST_SECRET_KEY: FAKE.skTest }).mode, "live");
 throws("live key on a preview refused", () => resolveStripeKey({ VERCEL_ENV: "preview", STRIPE_LIVE_SECRET_KEY: FAKE.skLive, STRIPE_TEST_SECRET_KEY: FAKE.skTest }), /outside the Production deployment/, FAKE.skLive);
 throws("live key locally refused", () => resolveStripeKey({ STRIPE_LIVE_SECRET_KEY: FAKE.skLive }), /outside the Production deployment/, FAKE.skLive);
