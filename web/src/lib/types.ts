@@ -91,6 +91,26 @@ export interface FishingWindow {
   swell_m?: number | null;
   swell_period_s?: number | null;
   rain_mm?: number | null;
+  // engine 2.5/2.6 (docs/OUTPUT.md "Species scoring" and "water lines"), all optional
+  species?: WindowSpecies[];    // best first; [] on poor windows and freshwater spots
+  water_temp_note?: string | null; // "Warm enough for snapper, water's 16.9° and steady."
+  current_note?: string | null;    // ESTIMATE from LINZ tides; null where tides aren't LINZ
+  water_note?: string | null;      // the two above joined
+  water?: WindowWater | null;
+}
+
+export interface WindowSpecies {
+  name: string;
+  score: number;                // 0-10, never above the window score
+  why: string;
+  season?: "peak" | "in season" | "no seasonal data" | "off-peak" | string;
+}
+
+export interface WindowWater {
+  sst_c?: number | null;
+  sst_change_3d_c?: number | null;
+  sst_trend?: "warming" | "cooling" | "steady" | null;
+  current?: { phase?: string; next_turn?: { time: string; type: string } | null; [k: string]: unknown } | null;
 }
 
 /** Engine 2.2 (docs/CONFIDENCE.md): why a window has the confidence it has. */
@@ -149,6 +169,9 @@ export interface DaySummary {
   wind_kn_max_daylight?: number | null;
   moon?: { phase: string; age_days: number; illumination_pct: number; near_new_or_full: boolean };
   species?: SpeciesStatus[];     // engine 2.0 only; 2.1 sends SpotForecast.species once
+  // engine 2.5: "Kahawai and snapper: Tue 6-9pm. Kingfish: Tue 5-8am." Null with no fishable window
+  species_verdict?: string | null;
+  best_by_species?: Record<string, string>; // species -> window id
 }
 
 export interface Verdict {
@@ -164,6 +187,12 @@ export interface Verdict {
   no_window_reason?: string | null;
   least_bad?: (Partial<FishingWindow> & { start: string; end: string; score: number; rating: Rating; label?: string }) | null;
   best_later?: { start: string; end: string; date: string; score: number; rating: Rating; headline: string; advice: string; confidence: "high" | "medium" | "low" } | null;
+  // engine 2.5/2.6: species best times over the horizon, and the headline window's water lines
+  species_text?: string | null;
+  best_by_species?: Record<string, string>;
+  water_temp_note?: string | null;
+  current_note?: string | null;
+  water_note?: string | null;
 }
 
 export interface SpotForecast {

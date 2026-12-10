@@ -31,6 +31,8 @@ function WindowCard({ w, pick, near }: { w: FishingWindow; pick?: boolean; near?
       {!pick && <div className="mt-0.5 text-[11px] font-semibold text-slate-500">{near ? "Also worth a look" : "Fishable, but well short of the day's best"}</div>}
       {w.wind_kn != null && <div className="mt-1 text-xs text-slate-500">Wind {w.wind_from} {Math.round(w.wind_kn)} kn, gusts {Math.round(w.gust_max_kn ?? 0)}{w.wind_rel ? ` · ${w.wind_rel}` : ""}{w.wave_m != null || w.swell_m != null ? ` · sea ${seaText(w.wave_m, w.swell_m, w.swell_period_s)}` : ""}</div>}
       <p className="mt-1 text-sm text-slate-600">{w.advice}</p>
+      {w.water_note && <p className="mt-1 text-sm text-slate-600">{w.water_note}</p>}
+      {w.species && w.species.length > 0 && <div className="mt-1 text-xs text-slate-500">Best for: {w.species.slice(0, 3).map((x) => `${x.name} ${x.score.toFixed(1)}${x.season === "off-peak" ? " (slower this time of year)" : ""}`).join(", ")}</div>}
       {w.confidence && <div className="mt-1 text-xs text-slate-500">{confidenceText(w.confidence, w.confidence_detail)}</div>}
       <div className="mt-2 flex flex-wrap gap-1">{w.reasons.map((r) => <span key={r} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{r}</span>)}</div>
     </div>
@@ -95,6 +97,7 @@ function HowItWorks({ f }: { f: SpotForecast }) {
       <div className="mt-2 space-y-2">
         <p>Wind, weather{f.spot.coastal ? ", waves and sea temperature" : ""} come from Open-Meteo, which pulls together the main global weather models.{atSea ? " We take the weather just offshore, where you'll be fishing, rather than over land." : ""}</p>
         {f.spot.coastal && <p>Sea temperature is a model figure. We&apos;ve checked it against NOAA satellite readings around the coast and it lines up within about 1.2°C.</p>}
+        {f.spot.coastal && f.windows.some((w) => w.current_note) && <p>The tide run line (how hard it&apos;s running, what sinker to use) is our estimate from the LINZ tide times and heights. It isn&apos;t a measured current.</p>}
         {tp && <p>Tides are LINZ predictions for {tp.port}{km != null ? `, ${km} km from the spot` : ""}{tp.from ? `, worked out from ${tp.from}` : ""}. Not for navigation.</p>}
         <p>This forecast was made at {clock(f.generated_at)} on {dateLabel(f.generated_at)} (NZ time). We score each hour for wind, sea, tide and light, then pick the best windows.</p>
         <p className="text-xs text-slate-500">Weather and marine data: Open-Meteo.com, CC BY 4.0.{f.spot.coastal ? " Tide predictions: Land Information New Zealand (LINZ), CC BY 4.0." : ""}{f.spot.coastal ? " Sea temperature check: NOAA Coral Reef Watch." : ""}</p>
@@ -155,6 +158,9 @@ export function ForecastView({ f, sst, reserves = [], reservesCredit }: { f: Spo
   const madeText = ageH > 24 ? "This forecast is over a day old." : f.stale ? `Forecast from ${made}, so it may be a bit behind.` : `Forecast from ${made}.`;
   const alsoText = vc.also.map((w) => `${whenText(w.start, w.end, realToday, w.start.slice(0, 10) !== vc.date)} (${w.rating}, ${w.score.toFixed(1)})`).join(", ");
   const rs = RATING_STYLE[v.rating];
+  // Engine 2.5/2.6: species best times and the water lines (sea temp, tide run). Older output has none.
+  const speciesLine = (pro ? f.verdict.species_text : d0.species_verdict) || null;
+  const waterLine = vc.window?.water_note ?? (vc.window && f.verdict.window?.start === vc.window.start ? f.verdict.water_note : null) ?? null;
   const call = noWin ? `Stay home${pro ? ` for the next ${hz} days` : ` ${todayWord}`}.${laterBetter && later ? ` Next good chance: ${later.headline.replace(/ looks .*/, "")}.` : ""} If you do go, stay sheltered and watch the weather.` : `${v.headline}. ${targetList((targets.length ? targets : f.spot.species).slice(0, 2))}${rule ? `. ${rule}` : ""}.`;
   const near = CLOSURES.filter((c) => Math.hypot(c.lat - f.spot.lat, c.lon - f.spot.lon) < 1.2);
   const safety = safetyCheck(dayHours(today), f.spot.coastal);
@@ -182,6 +188,8 @@ export function ForecastView({ f, sst, reserves = [], reservesCredit }: { f: Spo
         <div className="flex items-center gap-2"><RatingBadge rating={v.rating} score={v.score} size="lg" /><span className="text-xs text-slate-500">{pro ? `Best in the next ${hz} days` : today === realToday ? "Today" : `Next fishing day · ${dateLabel(today)}`}</span></div>
         <h2 className={`mt-3 text-2xl md:text-3xl font-extrabold ${rs.text}`}>{v.headline}</h2>
         <p className="mt-2 text-lg text-slate-700 leading-snug">{v.advice}</p>
+        {!noWin && speciesLine && <p className="mt-2 text-sm text-slate-700"><b>Species best times:</b> {speciesLine}</p>}
+        {!noWin && waterLine && <p className="mt-1 text-sm text-slate-700"><b>Water:</b> {waterLine}</p>}
         {!noWin && <p className="mt-2 text-sm text-slate-600">{confidenceText(v.confidence, vDetail)}</p>}
         {pro && vc.also.length > 0 && <p className="mt-2 text-sm text-slate-700"><b>Also worth a look {vc.date === realToday ? "today" : `on ${dayShort(vc.date)}`}:</b> {alsoText}.</p>}
         {!pro && vc.also.length > 0 && <p className="mt-2 text-sm text-ocean-900">{vc.also.length === 1 ? "Another good window" : `${vc.also.length} more good windows`} {todayWord} too. <Link href="/pricing" className="underline">See {vc.also.length === 1 ? "it" : "them"} with Pro</Link>.</p>}
@@ -245,6 +253,7 @@ export function ForecastView({ f, sst, reserves = [], reservesCredit }: { f: Spo
                 {d.score !== null && <div className="mt-1 text-xs text-slate-500">{s.level === "ok" ? "" : s.level === "caution" ? "Take care · " : "Unsafe · "}{d.wind_kn_avg} kn{d.wave_m_avg != null ? ` · sea ${d.wave_m_avg} m (swell ${d.swell_m_avg} m)` : d.swell_m_avg !== null ? ` · ${d.swell_m_avg} m` : ""}{d.sst_c_avg !== null ? ` · ${d.sst_c_avg}°C` : ""}</div>}
                 {d.score !== null && d.best_window === null && <div className="text-[10px] font-semibold text-rose-700">No fishable window</div>}
                 {d.date === realToday && d.best_window !== null && !f.windows.some((w) => w.start.slice(0, 10) === d.date) && <div className="text-[10px] font-semibold text-slate-600">Its best window has passed</div>}
+                {pro && d.species_verdict && d.best_window !== null && <div className="mt-1 text-[11px] text-slate-600">{d.species_verdict}</div>}
                 {pro && d.windows ? <div className="text-[10px] text-slate-500">{d.windows} window{d.windows > 1 ? "s" : ""}</div> : null}
                 {d.confidence && d.score !== null && <div className="text-[10px] uppercase tracking-wide text-slate-400">{d.confidence} confidence</div>}
               </div>
