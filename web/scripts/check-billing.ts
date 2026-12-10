@@ -4,7 +4,8 @@ import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import { BRAND } from "../src/lib/brand";
 import { HANDLED_EVENTS, PRICE_LOOKUP_KEYS, TRIAL_END_BEHAVIOR, checkoutParams, handleStripeEvent, invoiceSubId, type StripeEventLike, type WebhookDeps } from "../src/lib/billing";
-import { isLiveKey, mockSynced, mockInvoices, planFor, resolveStripeKey, signPayload, syncFromSubscription, webhookSecret, type StripeSubscription } from "../src/lib/stripe";
+import { paymentMode } from "../src/lib/stripe-keys";
+import { LIVE_PRICE_IDS, isLiveKey, mockSynced, mockInvoices, planFor, resolveStripeKey, signPayload, syncFromSubscription, webhookSecret, type StripeSubscription } from "../src/lib/stripe";
 import { trialEndingEmail, wordsBeforeButton } from "../src/lib/emails";
 import { mockOutbox } from "../src/lib/mailer";
 import { POST as checkoutRoute } from "../src/app/api/billing/checkout/route";
@@ -34,6 +35,20 @@ eq("sk_test_ accepted", (({ mode, ...r }) => [mode, "from" in r ? r.from : null]
 eq("rk_test_ accepted", resolveStripeKey({ STRIPE_SECRET_KEY: FAKE.rkTest }).mode, "test");
 eq("STRIPE_TEST_SECRET_KEY wins", (resolveStripeKey({ STRIPE_TEST_SECRET_KEY: FAKE.rkTest, STRIPE_SECRET_KEY: FAKE.skTest }) as { from: string }).from, "STRIPE_TEST_SECRET_KEY");
 eq("isLiveKey", [FAKE.skLive, FAKE.rkLive, "pk_live_x", FAKE.skTest, FAKE.rkTest].map(isLiveKey), [true, true, true, false, false]);
+// ---- live: STRIPE_LIVE_SECRET_KEY, Production deployment only
+const PROD = { VERCEL_ENV: "production" };
+eq("live key on Production = live", (({ mode, ...r }) => [mode, "from" in r ? r.from : null])(resolveStripeKey({ ...PROD, STRIPE_LIVE_SECRET_KEY: FAKE.skLive })), ["live", "STRIPE_LIVE_SECRET_KEY"]);
+eq("rk_live_ on Production = live", resolveStripeKey({ ...PROD, STRIPE_LIVE_SECRET_KEY: FAKE.rkLive }).mode, "live");
+eq("live beats a test key on Production", resolveStripeKey({ ...PROD, STRIPE_LIVE_SECRET_KEY: FAKE.skLive, STRIPE_TEST_SECRET_KEY: FAKE.skTest }).mode, "live");
+throws("live key on a preview refused", () => resolveStripeKey({ VERCEL_ENV: "preview", STRIPE_LIVE_SECRET_KEY: FAKE.skLive, STRIPE_TEST_SECRET_KEY: FAKE.skTest }), /outside the Production deployment/, FAKE.skLive);
+throws("live key locally refused", () => resolveStripeKey({ STRIPE_LIVE_SECRET_KEY: FAKE.skLive }), /outside the Production deployment/, FAKE.skLive);
+throws("test key in the live var refused", () => resolveStripeKey({ ...PROD, STRIPE_LIVE_SECRET_KEY: FAKE.skTest }), /not a Stripe live secret key/, FAKE.skTest);
+throws("publishable key in the live var refused", () => resolveStripeKey({ ...PROD, STRIPE_LIVE_SECRET_KEY: "pk_live_FAKE" }), /not a Stripe live secret key/, "pk_live_FAKE");
+throws("live key in STRIPE_SECRET_KEY still refused on Production", () => resolveStripeKey({ ...PROD, STRIPE_SECRET_KEY: FAKE.rkLive, STRIPE_LIVE_SECRET_KEY: FAKE.skLive }), /Refusing the live Stripe key in STRIPE_SECRET_KEY/, FAKE.rkLive);
+eq("paymentMode: live on Production", paymentMode({ ...PROD, STRIPE_LIVE_SECRET_KEY: FAKE.skLive }), "live");
+eq("paymentMode: refused on a preview", paymentMode({ VERCEL_ENV: "preview", STRIPE_LIVE_SECRET_KEY: FAKE.skLive }), "refused");
+eq("paymentMode: test", paymentMode({ STRIPE_TEST_SECRET_KEY: FAKE.skTest }), "test");
+eq("live price ids", LIVE_PRICE_IDS, { month: "price_1UUxn1CuajdRSWMV2O1bPHkY", year: "price_1UUxn2CuajdRSWMV1XXj42uE" });
 // the routes fail closed with a live key in the environment
 {
   process.env.STRIPE_SECRET_KEY = FAKE.rkLive;
@@ -142,6 +157,19 @@ for (const f of ["src/lib/billing.ts", "src/components/PricingCards.tsx", "src/a
 }
 if (/PROPOSED|proposed/.test(fs.readFileSync("src/app/pricing/page.tsx", "utf8") + fs.readFileSync("src/components/PricingCards.tsx", "utf8"))) probs.push("pricing still says proposed");
 if (/payment_method_types/.test(fs.readFileSync("src/lib/billing.ts", "utf8").replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "").replace(/"No payment_method_types[^"]*"/g, ""))) probs.push("billing.ts passes payment_method_types");
+// ---- webhook in live mode (fake key, no network): a test event is acked and ignored, a live
+// non-subscription checkout is handled, a bad signature is still a 400.
+{
+  const keep = { VERCEL_ENV: process.env.VERCEL_ENV, STRIPE_LIVE_SECRET_KEY: process.env.STRIPE_LIVE_SECRET_KEY, STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET };
+  Object.assign(process.env, { VERCEL_ENV: "production", STRIPE_LIVE_SECRET_KEY: FAKE.skLive, STRIPE_WEBHOOK_SECRET: "whsec_FAKE_live" });
+  const send = async (ev: object, sig?: string) => { const raw = JSON.stringify(ev); return webhookRoute(new Request("http://localhost:3000/api/stripe/webhook", { method: "POST", body: raw, headers: { "stripe-signature": sig ?? signPayload(raw, "whsec_FAKE_live") } })); };
+  const t = await send({ id: "evt_t", type: "invoice.paid", livemode: false, data: { object: { id: "in_t" } } }), tj = await t.json();
+  eq("live: test event ignored", [t.status, tj.ignored], [200, "test event on a live deployment"]);
+  const l = await send({ id: "evt_l", type: "checkout.session.completed", livemode: true, data: { object: { mode: "payment" } } }), lj = await l.json();
+  eq("live: live event handled", [l.status, lj.type, lj.note], [200, "checkout.session.completed", "not a subscription checkout"]);
+  eq("live: bad signature", (await send({ id: "evt_b", type: "invoice.paid", livemode: true, data: { object: {} } }, "t=1,v1=00")).status, 400);
+  for (const [k, v] of Object.entries(keep)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+}
 for (const f of [".env.local", ".env", ".env.production.local"]) {
   try { execFileSync("git", ["check-ignore", "-q", f]); } catch { probs.push(`${f} is not gitignored`); }
 }
