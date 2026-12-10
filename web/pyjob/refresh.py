@@ -13,7 +13,8 @@ status='ok'), or the committed file if there is none.
 
 Env (names only): NEXT_PUBLIC_SUPABASE_URL or SUPABASE_URL,
 SUPABASE_SERVICE_ROLE_KEY, optional SST_MIN_AGE_H, REFRESH_MIN_GAP_MIN,
-OPEN_METEO_API_KEY (engine switches to the paid hosts; not set for the demo).
+OPEN_METEO_API_KEY (Open-Meteo commercial plan: the engine then calls customer-api /
+customer-marine-api.open-meteo.com with &apikey=. Not set for the demo. Never logged: see _scrub).
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ import os
 import sys
 import time
 import traceback
+import re as _re
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -43,6 +45,19 @@ DROP_DAY = {"blocks_3h"}
 DAYS = 10
 TIME_BUDGET_S = 270                   # Vercel Hobby functions stop at 300 s
 SST_GAP_S = 61                        # keep the SST batch out of the spots' minute (600 calls/min cap)
+
+
+def _scrub(text: str) -> str:
+    """Remove the Open-Meteo API key from error text before it is printed or stored. requests puts the
+    full URL, query string and all, into HTTPError messages, and the key travels as ?apikey=."""
+    key = os.environ.get("OPEN_METEO_API_KEY")
+    if key:
+        text = text.replace(key, "<key>")
+    return _re.sub(r"(apikey=)[^&\s'\"]+", r"\1<key>", text)
+
+
+def _err(e: Exception, n: int = 300) -> str:
+    return _scrub(f"{type(e).__name__}: {e}")[:n]
 
 
 def site_payload(fc: dict) -> tuple[dict, list[str]]:
@@ -240,7 +255,7 @@ def run(force: bool = False, trigger: str = "http", spots: list[str] | None = No
     try:
         cache_info = store.restore(cache_path)
     except Exception as e:  # a cold cache only costs a few extra calls
-        cache_info = {"cache": "cold", "why": f"{type(e).__name__}: {str(e)[:200]}"}
+        cache_info = {"cache": "cold", "why": _err(e, 200)}
     from fishon_engine import cache as fe_cache
     from fishon_engine import openmeteo as fe_om
     fe_cache.default_cache()
@@ -282,14 +297,14 @@ def run(force: bool = False, trigger: str = "http", spots: list[str] | None = No
             print(f"ok   {sid} best {v1['verdict']['score']}")
         except Exception as e:  # keep going; the site keeps this spot's last real payload (latest ok row)
             last_call = time.monotonic()
-            failed[sid] = f"{type(e).__name__}: {str(e)[:300]}"
+            failed[sid] = _err(e)
             print(f"FAIL {sid}: {failed[sid]}", file=sys.stderr)
-            traceback.print_exc(limit=2)
+            print(_scrub(traceback.format_exc(limit=2)), file=sys.stderr)
             try:
                 db.insert("spot_forecasts", {"run_id": run_id, "spot_id": sid, "api_version": API_VERSION,
                                              "status": "error", "error": failed[sid]})
             except Exception as e2:
-                print(f"could not record failure for {sid}: {e2}", file=sys.stderr)
+                print(f"could not record failure for {sid}: {_err(e2)}", file=sys.stderr)
 
     sst_info = None
     if sst != "no":
@@ -309,7 +324,7 @@ def run(force: bool = False, trigger: str = "http", spots: list[str] | None = No
                     sst_info = {"valid_time_nz": p["valid_time_nz"], "api_calls_counted": p.get("api_calls_counted")}
                     print(f"sst  map valid {p['valid_text']}, {p.get('api_calls_counted')} calls counted")
                 except Exception as e:  # site keeps the previous map
-                    failed["sst_map"] = f"{type(e).__name__}: {str(e)[:300]}"
+                    failed["sst_map"] = _err(e)
                     print(f"FAIL sst map: {failed['sst_map']}", file=sys.stderr)
         else:
             sst_info = {"skipped": f"newest map is {age:.1f} h old (refresh every {min_age} h)"}
@@ -317,7 +332,7 @@ def run(force: bool = False, trigger: str = "http", spots: list[str] | None = No
     try:
         cache_info.update(store.save(cache_path))
     except Exception as e:
-        cache_info["save_error"] = f"{type(e).__name__}: {str(e)[:200]}"
+        cache_info["save_error"] = _err(e, 200)
     cache_info["stats"] = dict(fe_cache.default_cache().stats)
 
     for sid in skipped:
