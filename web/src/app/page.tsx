@@ -36,7 +36,7 @@ export default async function Home() {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">{calls.map((c) => <CallCard key={c.region} c={c} />)}</div>
       </section>
       <section className="grid grid-cols-1 gap-3 md:grid-cols-4 text-sm">
-        {[["Safety check", "Wind and waves together: fine, take care, or stay home."], ["Rules on a map", "Reserves, closures and legal sizes. Always free."], ["Works offline", "Save a forecast before you lose signal at the ramp."], ["No pop-ups", `${BRAND.trialDays}-day Pro trial. No card.`]].map(([t, d]) => (
+        {[["Safety check", "Wind and waves together: fine, take care, or stay home."], ["Rules on a map", "Reserves and closures. Always free."], ["Works offline", "Save a forecast before you lose signal at the ramp."], ["No pop-ups", `${BRAND.trialDays}-day Pro trial. No card.`]].map(([t, d]) => (
           <div key={t} className="rounded-2xl bg-white p-4 ring-1 ring-slate-100"><div className="font-semibold">{t}</div><div className="text-slate-600">{d}</div></div>
         ))}
       </section>
