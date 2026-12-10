@@ -1,5 +1,12 @@
 __pycache__/
+*.pyc
+.venv/
 jobs/.venv/
+jobs/.cache/
+.pytest_cache/
+*.sqlite
+*.sqlite-*
 web/data/*.sqlite
 web/data/forecasts/latest/.*.tmp
-jobs/.cache/
+build/
+*.egg-info/
