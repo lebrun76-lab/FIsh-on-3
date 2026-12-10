@@ -10,7 +10,7 @@
 import { alertCall, FISHABLE, type Call } from "./call";
 import type { FishTime } from "./fishtimes";
 import { isPaused, type AnyPlan } from "./pause";
-import type { SpotForecast } from "./types";
+import { speciesList, type SpotForecast } from "./types";
 
 export const ALERT_CAP = 2, ALERT_CAP_DAYS = 7;
 /** A row of public.alerts_sent. */
@@ -61,7 +61,7 @@ export function planAlerts(forecasts: SpotForecast[], times: FishTime[], sent: S
 
 /** The rows to insert into alerts_sent once the emails are out. */
 export const sentRows = (plan: AlertPlan[], now = Date.now(), channel: "email" | "push" = "email"): SentAlert[] =>
-  plan.map((p) => ({ channel, spot_id: p.spot_id, window_start: p.call.start!, window_end: p.call.end!, score: p.call.score, sent_at: new Date(now).toISOString(), window_id: windowIdOf(p.spot_id, p.call), target_species: p.call.window?.target_species ?? null }));
+  plan.map((p) => ({ channel, spot_id: p.spot_id, window_start: p.call.start!, window_end: p.call.end!, score: p.call.score, sent_at: new Date(now).toISOString(), window_id: windowIdOf(p.spot_id, p.call), target_species: speciesList(p.call.window?.target_species) }));
 
 /** The user fields the job needs. paused_until = profiles.paused_until (Pause for winter). */
 export interface AlertAccount { plan: AnyPlan; paused_until: string | null; alerts_enabled: boolean; fishing_times: FishTime[]; }
