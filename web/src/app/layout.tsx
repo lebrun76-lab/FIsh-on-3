@@ -48,7 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <TopBar />
           <main className="mx-auto max-w-5xl px-4 pb-8 md:pb-12">{children}</main>
           <footer className="mx-auto max-w-5xl px-4 pt-2 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8 text-[11px] leading-5 text-slate-500">
-            © {BRAND.name} · <a href="/about#guidance" className="underline">Guidance only</a> · <a href="/about" className="underline">About</a> · <a href="/credits" className="underline">Credits</a> · <a href={`mailto:${BRAND.emails.contact}`} className="underline">{BRAND.emails.contact}</a>
+            © {BRAND.name} · <a href="/about#guidance" className="underline">Guidance only</a> · <a href="/about" className="underline">About</a> · <a href="/credits" className="underline">Credits</a> · <a href="/terms" className="underline">Terms</a> · <a href="/privacy" className="underline">Privacy</a> · <a href={`mailto:${BRAND.emails.contact}`} className="underline">{BRAND.emails.contact}</a>
           </footer>
           <BottomTabs />
         </AuthProvider>
