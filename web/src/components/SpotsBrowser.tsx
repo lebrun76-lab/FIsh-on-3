@@ -14,7 +14,7 @@ export function SpotsBrowser({ spots }: { spots: SpotSummary[] }) {
   // Map shows one island at a time: the first saved spot's island, else the South Island.
   const defaultIsland = (spots.find((s) => s.id === favourites[0])?.island as "North" | "South" | undefined) ?? "South";
   const shownIsland = mapIsland ?? (island === "All" ? defaultIsland : island);
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("view") === "map") setViewState("map"); }, []);
+  useEffect(() => { const sp = new URLSearchParams(window.location.search); if (sp.get("view") === "map") setViewState("map"); const qq = sp.get("q"); if (qq) setQ(qq.slice(0, 80)); }, []);
   const setView = (v: "list" | "map") => {
     setViewState(v);
     const u = new URL(window.location.href);
@@ -41,7 +41,7 @@ export function SpotsBrowser({ spots }: { spots: SpotSummary[] }) {
         </div>
       </div>
       {view === "map" ? <><div data-no-contours="all" hidden /><SpotMap spots={mapSpots} island={shownIsland} favourites={favourites} days={isPaid(plan) ? 7 : 1} /></> : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{shown.map((s) => <SpotCard key={s.id} s={s} />)}{!shown.length && <p className="text-slate-500">No spots match “{q}”.</p>}</div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{shown.map((s) => <SpotCard key={s.id} s={s} />)}{!shown.length && <p className="text-slate-500">No spots match “{q}”. <a href="#request-a-spot" className="font-semibold text-ocean-700 underline">Request it</a>.</p>}</div>
       )}
     </div>
   );

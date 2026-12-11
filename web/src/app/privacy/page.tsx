@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
-import { DraftNotice, LEGAL_UPDATED, Section } from "@/components/Legal";
+import { LEGAL_UPDATED, Section } from "@/components/Legal";
 export const metadata = { title: "Privacy" };
 
 const ext = { rel: "noopener noreferrer", target: "_blank" } as const;
@@ -10,11 +10,10 @@ export default function Privacy() {
   return (
     <div className="pt-6 space-y-5 max-w-2xl">
       <h1 className="text-2xl md:text-3xl font-bold">Privacy policy</h1>
-      <DraftNotice />
       <p className="text-sm text-slate-500">Last updated {LEGAL_UPDATED}.</p>
 
       <Section title="Who we are">
-        <p>{BRAND.name} is run by Alex Le Brun, a sole trader in New Zealand. We follow the Privacy Act 2020. Alex is our privacy officer, and you can reach him at {mail}.</p>
+        <p>{BRAND.name} is run from New Zealand. We follow the Privacy Act 2020. Our privacy officer is reachable at {mail}.</p>
       </Section>
 
       <Section title="What we collect">

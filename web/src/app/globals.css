@@ -32,3 +32,6 @@ body {
 body:has([data-no-contours="all"]),
 :root:is([data-auth="free"], [data-auth="paid"]) > body:has([data-no-contours="member"]) { background-image: none; }
 @media print { body { background-image: none; } }
+
+/* Anchor jumps and focus never land behind the fixed bottom nav on phones. */
+html { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); scroll-padding-top: 4.5rem; }

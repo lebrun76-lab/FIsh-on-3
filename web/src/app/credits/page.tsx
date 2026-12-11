@@ -15,7 +15,7 @@ export default function Credits() {
 
       <section className="space-y-2">
         <h2 className="text-lg font-bold">Photos</h2>
-        <p className="text-sm text-slate-700">Unless listed below, photos on {BRAND.name} are by Alex Le Brun.</p>
+        <p className="text-sm text-slate-700">Unless listed below, photos on {BRAND.name} are our own.</p>
         <p className="text-sm text-slate-700">These spot photos are from Wikimedia Commons. We resized them, removed their metadata and show them cropped to a wide banner. The CC BY-SA ones, as resized and cropped here, stay under the same CC BY-SA licence.</p>
         <ul className="divide-y divide-slate-200 rounded-2xl bg-white text-sm ring-1 ring-slate-200">
           {third.map(([id, p]) => (
