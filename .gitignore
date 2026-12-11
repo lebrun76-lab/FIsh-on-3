@@ -1,8 +1,12 @@
-.venv/
 __pycache__/
 *.pyc
+.venv/
+jobs/.venv/
+jobs/.cache/
 .pytest_cache/
 *.sqlite
 *.sqlite-*
+web/data/*.sqlite
+web/data/forecasts/latest/.*.tmp
 build/
 *.egg-info/
