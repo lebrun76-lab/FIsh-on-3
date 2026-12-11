@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { TopBar, BottomTabs } from "@/components/Nav";
-import { DemoBanner } from "@/components/DemoBanner";
 import { demoMode } from "@/lib/demo";
 import { BRAND } from "@/lib/brand";
 import { SWRegister, OfflineIndicator } from "@/components/Offline";
@@ -31,7 +30,7 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image", title: BRAND.name, description: BRAND.description, images: ["/og.png"] },
   appleWebApp: { title: BRAND.shortName },
-  // Demo mode: keep it out of search results (also robots.txt and the X-Robots-Tag header in proxy.ts).
+  // Not the live Production site (previews, test keys): keep it out of search results (also robots.txt and the X-Robots-Tag header in proxy.ts).
   ...(demoMode() ? { robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } } } : {}),
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#1B2541" };
@@ -43,12 +42,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen antialiased font-sans">
         <AuthProvider>
           <SWRegister />
-          <DemoBanner />
           <OfflineIndicator />
           <TopBar />
           <main className="mx-auto max-w-5xl px-4 pb-8 md:pb-12">{children}</main>
           <footer className="mx-auto max-w-5xl px-4 pt-2 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8 text-[11px] leading-5 text-slate-500">
-            © {BRAND.name} · <a href="/about#guidance" className="underline">Guidance only</a> · <a href="/about" className="underline">About</a> · <a href="/credits" className="underline">Credits</a> · <a href="/terms" className="underline">Terms</a> · <a href="/privacy" className="underline">Privacy</a> · <a href={`mailto:${BRAND.emails.contact}`} className="underline">{BRAND.emails.contact}</a>
+            © {BRAND.name} · <a href="/about#guidance" className="underline">Guidance only</a> · <a href="/pricing" className="underline">Pricing</a> · <a href="/guides" className="underline">Guides</a> · <a href="/about" className="underline">About</a> · <a href="/credits" className="underline">Credits</a> · <a href="/terms" className="underline">Terms</a> · <a href="/privacy" className="underline">Privacy</a> · <a href={`mailto:${BRAND.emails.contact}`} className="underline">{BRAND.emails.contact}</a>
           </footer>
           <BottomTabs />
         </AuthProvider>

@@ -8,7 +8,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else "/workspace/fish-on-screenshots"
 CHROME = os.environ.get("CHROME", "/usr/bin/google-chrome")
 os.makedirs(OUT, exist_ok=True)
 def state(plan, favs=("hauraki_gulf",)):
-    return {"trialEnds": "2026-11-08" if plan == "trial" else None, "user": {"name": "Alex", "email": "alex@example.com"}, "plan": plan,
+    return {"trialEnds": "2026-11-08" if plan == "trial" else None, "user": {"name": "Guest", "email": "guest@example.com"}, "plan": plan,
             "favourites": list(favs), "home": favs[0] if favs else None,
             "alerts": {"enabled": True, "sendAt": "18:00"},
             "fishingTimes": ["weekday_evening", "saturday", "sunday"]}

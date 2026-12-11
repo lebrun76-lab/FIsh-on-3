@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth, isPaid, FREE_FAV_LIMIT } from "@/lib/auth";
 import { safeNext, safeSpotId, signupHref, WELCOME_MAX } from "@/lib/onboarding";
+import { START_TRIAL_NEXT } from "@/lib/plans";
 import type { SpotSummary } from "@/lib/summaries";
 import { SpotCard } from "./SpotCard";
 
@@ -118,6 +119,7 @@ export function WelcomePicker({ spots }: { spots: PickSpot[] }) {
       <div>
         <h1 className="text-2xl font-bold">Where do you fish?</h1>
         <p className="mt-1 text-slate-600">{`Pick up to ${max} spots you fish most. The first one's your home spot and comes up first.${paid ? "" : ` Pro saves up to ${WELCOME_MAX}.`}`}</p>
+        {next === START_TRIAL_NEXT && <p className="mt-1 text-sm text-ocean-900">Next we take you to start your Pro trial.</p>}
       </div>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a harbour, beach or region" className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base outline-none focus:ring-2 focus:ring-ocean-500" />
       {groups.length === 0 && <p className="text-sm text-slate-500">Nothing by that name yet. Try the region instead.</p>}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
-import { DraftNotice, LEGAL_UPDATED, Section } from "@/components/Legal";
+import { LEGAL_UPDATED, Section } from "@/components/Legal";
 export const metadata = { title: "Terms" };
 
 const nzd = (n: number) => `NZ$${n.toFixed(2)}`;
@@ -10,11 +10,10 @@ export default function Terms() {
   return (
     <div className="pt-6 space-y-5 max-w-2xl">
       <h1 className="text-2xl md:text-3xl font-bold">Terms of use</h1>
-      <DraftNotice />
       <p className="text-sm text-slate-500">Last updated {LEGAL_UPDATED}.</p>
 
       <Section title="Who we are">
-        <p>{BRAND.name} ({BRAND.domain}) is run by Alex Le Brun, a sole trader in New Zealand. In these terms &quot;we&quot; and &quot;us&quot; means Alex trading as {BRAND.name}, and &quot;you&quot; means the person using the site. Questions go to {mail}.</p>
+        <p>{BRAND.name} ({BRAND.domain}) is run from New Zealand. In these terms &quot;we&quot; and &quot;us&quot; means {BRAND.name}, and &quot;you&quot; means the person using the site. Questions go to {mail}.</p>
         <p>By using the site or signing up you agree to these terms and our <Link href="/privacy" className="text-ocean-700 underline">privacy policy</Link>.</p>
       </Section>
 

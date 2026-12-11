@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { allSummaries, regionCalls } from "@/lib/summaries";
+import { allSummaries, regionCalls, publicCall } from "@/lib/summaries";
+import { COVERAGE_TEXT, REGION_COUNT } from "@/lib/regions";
+import { PRICE_LINE } from "@/lib/plans";
 import { CallCard } from "@/components/WhereToGo";
 import { SpotCard } from "@/components/SpotCard";
 import { BRAND } from "@/lib/brand";
@@ -11,7 +13,7 @@ import { MemberHome } from "@/components/MemberHome";
 export default async function Home() {
   const [all, rc] = await Promise.all([allSummaries(), regionCalls()]);
   const top = [...all].sort((a, b) => b.score - a.score).slice(0, 4);
-  const calls = rc.slice(0, 3);
+  const calls = rc.slice(0, 3).map(publicCall); // tactics are Pro, so they are not sent
   // Signed in: the map and your spots only (MemberHome). Guests: the overview. html[data-auth] picks one
   // before paint (layout.tsx), so neither flashes.
   return (
@@ -27,10 +29,19 @@ export default async function Home() {
             <Link href="/spots" className="rounded-full bg-ocean-900 px-5 py-3 font-semibold text-white">Check a spot</Link>
             <Link href="/where-to-go" className="rounded-full px-5 py-3 font-semibold text-ocean-900 ring-1 ring-ocean-900/30">Where to go</Link>
           </div>
+          <p className="mt-3 text-sm text-slate-700">{PRICE_LINE} <Link href="/pricing" className="font-semibold text-ocean-700 underline">See Pricing</Link></p>
         </div>
         <HeroRotator slides={HOME_HERO_SLIDES} sizes="(min-width: 1024px) 496px, (min-width: 768px) 50vw, 100vw" />
       </section>
       <HomeNudge />
+      <section aria-labelledby="new-h" className="rounded-2xl bg-salt-bone p-5 ring-1 ring-salt-navy/10">
+        <h2 id="new-h" className="text-lg font-bold text-salt-navy">New to fishing?</h2>
+        <p className="mt-1 text-sm text-slate-700">Every spot gets a score out of 10 for how good the conditions are. Start with how to read it.</p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <Link href="/guides/how-to-read-a-forecast" className="rounded-full bg-salt-navy px-5 py-2.5 text-sm font-semibold text-white">How to read a forecast</Link>
+          <Link href="/guides/bite-score" className="rounded-full px-5 py-2.5 text-sm font-semibold text-salt-navy ring-1 ring-salt-navy/30">What the score means</Link>
+        </div>
+      </section>
       <section>
         <div className="mb-3 flex items-end justify-between"><h2 className="text-xl font-bold">Best bets, next 3 days</h2><Link href="/where-to-go" className="text-sm text-ocean-700 font-semibold">All regions →</Link></div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">{calls.map((c) => <CallCard key={c.region} c={c} />)}</div>
@@ -44,6 +55,7 @@ export default async function Home() {
         <div className="mb-3 flex items-end justify-between"><h2 className="text-xl font-bold">Spots to watch</h2><Link href="/spots" className="text-sm text-ocean-700 font-semibold">All spots →</Link></div>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{top.map((s) => <SpotCard key={s.id} s={s} />)}</div>
       </section>
+      <p className="text-sm text-slate-600">{COVERAGE_TEXT} <Link href="/regions" className="font-semibold text-ocean-700 underline">All {REGION_COUNT} regions</Link></p>
       <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
         {[["1. Save your spot", "Your home spot, plus any others you fish."], ["2. Read the call", "The answer first. Charts underneath if you want them."], ["3. Get an email", "We'll email you when a good window's coming up."]].map(([t, d]) => (
           <div key={t} className="rounded-2xl bg-white p-5 ring-1 ring-slate-100"><div className="font-semibold">{t}</div><div className="text-sm text-slate-600">{d}</div></div>

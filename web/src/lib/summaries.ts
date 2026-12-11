@@ -80,3 +80,14 @@ export async function regionCalls(): Promise<RegionCall[]> {
   }
   return [...best.values()].sort((a, b) => Number(b.fishable) - Number(a.fishable) || b.score - a.score);
 }
+
+/** Regions anyone can see, signed in or not, on Where to go. The rest are Pro. */
+export const FREE_REGION_COUNT = 3;
+/** What a free or signed-out visitor is sent for a region: no tactics (a Pro extra). */
+export type PublicRegionCall = Omit<RegionCall, "tactics">;
+export const publicCall = ({ tactics: _tactics, ...rest }: RegionCall): PublicRegionCall => rest;
+
+/** The Where to go split. `shown` is the only part that may go to a free or signed-out browser. `locked` is a count, nothing else. */
+export function splitRegionCalls(calls: RegionCall[]): { shown: PublicRegionCall[]; locked: number; total: number } {
+  return { shown: calls.slice(0, FREE_REGION_COUNT).map(publicCall), locked: Math.max(0, calls.length - FREE_REGION_COUNT), total: calls.length };
+}

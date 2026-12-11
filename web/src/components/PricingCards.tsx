@@ -1,12 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth, isPaid, FREE_FAV_LIMIT } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
-const FREE = ["Today’s call and best window for every spot", "Save 2 spots", "Tides, basic wind & swell", "Wind + swell safety check", "All fishing rules, sizes & closures (map)", "Species guide", "No intrusive ads"];
-const PRO = ["Everything in Free", "7–10 day outlook for every spot", "Ranked “where to go” list with species & tactics", "Sea temperature and temperature breaks", "Email when a good window comes up", "Save up to 5 spots, plus a catch log", "Offline mode for the boat ramp", "No ads at all"];
+import { FREE_FEATURES as FREE, PRO_FEATURES as PRO, TRIAL_SIGNIN_HREF } from "@/lib/plans";
 export function PricingCards() {
-  const { user, plan, setPlan, hadTrial } = useAuth();
+  const { user, plan, setPlan, hadTrial, ready } = useAuth();
   const router = useRouter();
   const full = useSearchParams().get("reason") === "spots";
   const [interval, setBilling] = useState<"month" | "year">("month");
@@ -23,7 +22,7 @@ export function PricingCards() {
   const trialOffered = !hadTrial && serverTrial;
   // Stripe Checkout (live or test: subscription, NZD, 30-day no-card trial); the mock flag without a Stripe key.
   const trial = async () => {
-    if (!user) return router.push("/signin?next=/pricing");
+    if (!user) return router.push(TRIAL_SIGNIN_HREF);
     setBusy(true); setErr(null);
     try {
       const r = await fetch("/api/billing/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ interval, user_id: user.email, email: user.email, had_trial: hadTrial }) });
@@ -33,6 +32,17 @@ export function PricingCards() {
       setPlan(j.trial ? "trial" : "pro"); router.push("/account?upgraded=1");
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };
+  // Back from the trial sign-in (/pricing?start=trial): carry straight on into checkout, once.
+  const params = useSearchParams();
+  const started = useRef(false);
+  const wantsStart = params.get("start") === "trial";
+  useEffect(() => {
+    if (!wantsStart || started.current || !ready || !user || isPaid(plan)) return;
+    started.current = true;
+    window.history.replaceState(null, "", "/pricing"); // so Back from Stripe does not start checkout again
+    void trial();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsStart, ready, user, plan]);
   const annualSave = Math.round((1 - BRAND.proAnnualNzd / (BRAND.proPriceNzd * 12)) * 100);
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
