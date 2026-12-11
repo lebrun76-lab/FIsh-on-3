@@ -21,7 +21,7 @@ export function PricingCards() {
     return () => { live = false; };
   }, [user, hadTrial]);
   const trialOffered = !hadTrial && serverTrial;
-  // Stripe Checkout in test mode (subscription, NZD, 30-day no-card trial); the mock flag without a Stripe key.
+  // Stripe Checkout (live or test: subscription, NZD, 30-day no-card trial); the mock flag without a Stripe key.
   const trial = async () => {
     if (!user) return router.push("/signin?next=/pricing");
     setBusy(true); setErr(null);
@@ -29,7 +29,7 @@ export function PricingCards() {
       const r = await fetch("/api/billing/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ interval, user_id: user.email, email: user.email, had_trial: hadTrial }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j?.error?.message ?? "Checkout failed");
-      if (j.mode === "test") { window.location.href = j.url; return; }
+      if (j.mode === "test" || j.mode === "live") { window.location.href = j.url; return; }
       setPlan(j.trial ? "trial" : "pro"); router.push("/account?upgraded=1");
     } catch (e) { setErr((e as Error).message); setBusy(false); }
   };

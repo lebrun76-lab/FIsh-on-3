@@ -11,3 +11,18 @@ export const ISLAND_BOUNDS: Record<"North" | "South", [number, number, number, n
   North: [172.55, -34.3, 178.65, -41.7],
   South: [166.3, -40.4, 174.45, -47.35],
 };
+
+/** NZ_LAND_PATH split into its islands (one "M...Z" subpath each). A subpath is North Island if its
+ *  centre is north of 40.3°S, or north of 41°S and east of 174.5°E (Kapiti, Wellington coast);
+ *  everything else (South, Stewart, D'Urville, Arapawa) is South. */
+export function islandLandPath(island: "North" | "South"): string {
+  const [ex, ny] = project(174.5, -41), [, ny2] = project(166, -40.3);
+  return (NZ_LAND_PATH.match(/M[^M]+/g) ?? []).filter((sp) => {
+    const nums = sp.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+    let sx = 0, sy = 0;
+    for (let i = 0; i < nums.length; i += 2) { sx += nums[i]; sy += nums[i + 1]; }
+    const cx = sx / (nums.length / 2), cy = sy / (nums.length / 2);
+    const north = cy < ny2 || (cy < ny && cx > ex);
+    return island === "North" ? north : !north;
+  }).join("");
+}

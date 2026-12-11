@@ -169,7 +169,12 @@ async function main() {
   else {
     const w = fc.windows.find((x) => x.score >= 4.5)!, nowF = Date.parse(w.start) - 30 * H;
     const v24: SpotForecast = { ...fc, windows: fc.windows.map((x) => ({ ...x, id: `${fc.spot.id}:${x.start}/${x.end}#v24`, target_species: ["snapper"] })), days: fc.days.map((d) => ({ ...d, best_window: d.best_window && { ...d.best_window, id: `${fc.spot.id}:${d.best_window.start}/${d.best_window.end}#v24`, target_species: ["snapper"] } })) };
-    const rNew = sentRows(planAlerts([v24], ["any"], [], nowF), nowF), rOld = sentRows(planAlerts([fc], ["any"], [], nowF), nowF);
+    // "older output" = no window ids or target species (the committed files are engine 2.6 now, so strip them)
+    const strip = <T extends object | null | undefined>(x: T): T => { if (!x) return x; const { id: _i, target_species: _t, ...rest } = x as { id?: unknown; target_species?: unknown }; return rest as T; };
+    const old: SpotForecast = { ...fc, windows: fc.windows.map(strip), days: fc.days.map((d) => ({ ...d, best_window: strip(d.best_window) })) };
+    const v26: SpotForecast = { ...fc, windows: fc.windows.map((x) => ({ ...x, target_species: "Snapper" })), days: fc.days.map((d) => ({ ...d, best_window: d.best_window && { ...d.best_window, target_species: "Snapper" } })) };
+    const rNew = sentRows(planAlerts([v24], ["any"], [], nowF), nowF), rOld = sentRows(planAlerts([old], ["any"], [], nowF), nowF), r26 = sentRows(planAlerts([v26], ["any"], [], nowF), nowF);
+    eq("2.6: string target species stored as a text[]", r26[0]?.target_species, ["Snapper"]);
     if (!rNew.length || !rOld.length) probs.push(`window id fixture: no alert planned (${fc.spot.id})`);
     else {
       eq("2.4: window id stored as it was", rNew[0].window_id, `${fc.spot.id}:${rNew[0].window_start}/${rNew[0].window_end}#v24`);

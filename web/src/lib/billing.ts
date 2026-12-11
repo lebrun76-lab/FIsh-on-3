@@ -1,5 +1,5 @@
 // Pro subscriptions: Checkout, the Customer portal, and the webhook events that keep the app in step.
-// Server side only. Test mode or mock, never live (see stripe.ts).
+// Server side only. Live (Production with STRIPE_LIVE_SECRET_KEY), test or mock: see stripe-keys.ts.
 // Trial: 30 days, no card. If no card is added by the end, Stripe CANCELS the subscription
 // (trial_settings.end_behavior.missing_payment_method = "cancel") and the user is back on Free.
 // Not "pause": a paused subscription would sit there looking like the winter pause, and Alex's promise
@@ -9,7 +9,11 @@ import type Stripe from "stripe";
 import { BRAND } from "./brand";
 import { trialEndingEmail } from "./emails";
 import { sendEmail } from "./mailer";
-import { getSubscription, mockStateFor, mockSubs, mockSynced, saveInvoice, saveSync, stripeClient, stripeMode, syncFromSubscription, toSub, type StripeSubscription, type SubscriptionSync } from "./stripe";
+import { customerIdFor } from "./identity";
+import { LIVE_PORTAL_CONFIG, LIVE_PRICE_IDS, getSubscription, mockStateFor, mockSubs, mockSynced, saveInvoice, saveSync, stripeClient, stripeMode, syncFromSubscription, toSub, type StripeSubscription, type SubscriptionSync } from "./stripe";
+
+/** Prototype hooks (a test-clock customer or subscription) only ever apply in test mode. */
+export const testHook = (name: "STRIPE_TEST_CUSTOMER_ID" | "STRIPE_TEST_SUBSCRIPTION_ID") => (stripeMode() === "test" ? process.env[name] || undefined : undefined);
 
 export const PRICE_LOOKUP_KEYS = { month: "pro_monthly_nzd", year: "pro_yearly_nzd" } as const;
 export type Interval = keyof typeof PRICE_LOOKUP_KEYS;
@@ -43,36 +47,40 @@ export function checkoutParams(i: CheckoutInput): Stripe.Checkout.SessionCreateP
 
 const gp = globalThis as unknown as { __prices?: Partial<Record<Interval, string>> };
 const priceCache = (gp.__prices ??= {});
-/** Price id by lookup_key, checked against the chosen NZD amounts so a wrong price fails loudly. */
+/** Price id: the fixed live price ids in live mode, by lookup_key in test mode. Either way it is
+ *  checked against the chosen NZD amounts so a wrong price fails loudly. */
 export async function priceFor(interval: Interval): Promise<string> {
-  if (stripeMode() === "mock") return `price_mock_${PRICE_LOOKUP_KEYS[interval]}`;
+  const mode = stripeMode();
+  if (mode === "mock") return `price_mock_${PRICE_LOOKUP_KEYS[interval]}`;
   if (priceCache[interval]) return priceCache[interval]!;
-  const { data } = await stripeClient().prices.list({ lookup_keys: [PRICE_LOOKUP_KEYS[interval]], active: true, limit: 1 });
-  const p = data[0];
-  if (!p) throw new Error(`No active Stripe price with lookup_key ${PRICE_LOOKUP_KEYS[interval]}`);
+  const p = mode === "live"
+    ? await stripeClient().prices.retrieve(LIVE_PRICE_IDS[interval])
+    : (await stripeClient().prices.list({ lookup_keys: [PRICE_LOOKUP_KEYS[interval]], active: true, limit: 1 })).data[0];
+  if (!p || !p.active) throw new Error(`No active Stripe price for ${PRICE_LOOKUP_KEYS[interval]} (${mode})`);
   if (p.currency !== "nzd" || p.unit_amount !== CENTS[interval] || p.recurring?.interval !== interval) throw new Error(`Stripe price ${p.id} is not NZ$${CENTS[interval] / 100}/${interval}`);
   return (priceCache[interval] = p.id);
 }
 
-/** One trial per person. Prototype: memory, plus (test mode) any earlier Stripe subscription with a trial on the customer.
- *  Production: profiles.trial_ends_at or any past subscription. */
+/** One trial per person: memory (mock), plus, with a real key (test or live), any earlier Stripe
+ *  subscription on the customer that had a trial. trialEligible also checks subscriptions.trial_end. */
 export async function hadTrial(userId: string, customerId?: string): Promise<boolean> {
   if (mockSynced.some((s) => s.subscription.user_id === userId && (s.subscription.trial_end || s.profile.plan !== "free"))) return true;
-  if (!customerId || stripeMode() !== "test") return false;
+  if (!customerId || stripeMode() === "mock") return false;
   const subs = await stripeClient().subscriptions.list({ customer: customerId, status: "all", limit: 100 });
   return subs.data.some((s) => s.trial_start != null);
 }
 
 /** knownHadTrial: the caller already knows the trial was used (mock sign-in keeps that in the browser). */
-export async function createCheckout(i: Omit<CheckoutInput, "priceId" | "hadTrial"> & { knownHadTrial?: boolean }): Promise<{ url: string; id: string; mode: "mock" | "test"; trial: boolean }> {
-  // STRIPE_TEST_CUSTOMER_ID: prototype hook so a test-clock customer can go through the real Checkout page.
-  const customerId = i.customerId ?? mockStateFor(i.userId)?.subscription.stripe_customer_id ?? (stripeMode() === "test" ? process.env.STRIPE_TEST_CUSTOMER_ID || undefined : undefined);
+export async function createCheckout(i: Omit<CheckoutInput, "priceId" | "hadTrial"> & { knownHadTrial?: boolean }): Promise<{ url: string; id: string; mode: "mock" | "test" | "live"; trial: boolean }> {
+  // STRIPE_TEST_CUSTOMER_ID: test-mode hook so a test-clock customer can go through the real Checkout page.
+  const mode = stripeMode();
+  const customerId = i.customerId ?? mockStateFor(i.userId)?.subscription.stripe_customer_id ?? testHook("STRIPE_TEST_CUSTOMER_ID");
   const trial = !(i.knownHadTrial || (await hadTrial(i.userId, customerId)));
   const { knownHadTrial: _k, ...rest } = i;
   const params = checkoutParams({ ...rest, customerId, priceId: await priceFor(i.interval), hadTrial: !trial });
-  if (stripeMode() === "mock") return { url: `/account?upgraded=1&checkout=mock`, id: "cs_mock_prototype", mode: "mock", trial };
+  if (mode === "mock") return { url: `/account?upgraded=1&checkout=mock`, id: "cs_mock_prototype", mode: "mock", trial };
   const s = await stripeClient().checkout.sessions.create(params, { idempotencyKey: `checkout-${i.userId}-${i.interval}-${crypto.randomUUID()}` });
-  return { url: s.url!, id: s.id, mode: "test", trial };
+  return { url: s.url!, id: s.id, mode, trial };
 }
 
 /** After Checkout: what the session created, for the account page (read only). */
@@ -84,16 +92,20 @@ export async function checkoutResult(sessionId: string): Promise<{ plan: string;
   return { plan: sync.profile.plan, status: sync.subscription.status, trial_end: sync.subscription.trial_end };
 }
 
-/** Customer portal: update card, cancel, invoices. Uses the configuration tagged metadata.app, else the default. */
+/** Customer portal: update card, cancel, invoices. Live: the live configuration (bpc_...nkbp).
+ *  Test: the configuration tagged metadata.app, else the default. */
 export async function portalUrl(customerId: string, returnUrl: string): Promise<string> {
-  if (stripeMode() === "mock") return `${returnUrl}${returnUrl.includes("?") ? "&" : "?"}portal=mock`;
+  const mode = stripeMode();
+  if (mode === "mock") return `${returnUrl}${returnUrl.includes("?") ? "&" : "?"}portal=mock`;
   const st = stripeClient();
-  const configs = await st.billingPortal.configurations.list({ active: true, limit: 100 });
-  const configuration = configs.data.find((c) => c.metadata?.app === PORTAL_CONFIG_APP)?.id;
+  const configuration = mode === "live" ? LIVE_PORTAL_CONFIG
+    : (await st.billingPortal.configurations.list({ active: true, limit: 100 })).data.find((c) => c.metadata?.app === PORTAL_CONFIG_APP)?.id;
   const s = await st.billingPortal.sessions.create({ customer: customerId, return_url: returnUrl, ...(configuration ? { configuration } : {}) });
   return s.url;
 }
-export const customerForUser = (userId: string) => mockStateFor(userId)?.subscription.stripe_customer_id ?? process.env.STRIPE_TEST_CUSTOMER_ID ?? null;
+/** Stripe customer for a user: subscriptions.stripe_customer_id with Supabase (live and test), else the
+ *  mock memory or the test-mode hook. Never the test hook in live mode. */
+export const customerForUser = async (userId: string): Promise<string | null> => (await customerIdFor(userId)) ?? null;
 
 // ------------------------------------------------------------------ webhook events
 export const HANDLED_EVENTS = ["checkout.session.completed", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted", "customer.subscription.trial_will_end", "invoice.paid", "invoice.payment_failed"] as const;

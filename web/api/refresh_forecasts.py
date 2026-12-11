@@ -18,6 +18,15 @@ from urllib.parse import parse_qs, urlparse
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pyjob"))
 
 
+def _scrub(text: str) -> str:
+    """No Open-Meteo key in logs or responses (same as refresh._scrub, kept here in case refresh won't import)."""
+    import re
+    key = os.environ.get("OPEN_METEO_API_KEY")
+    if key:
+        text = text.replace(key, "<key>")
+    return re.sub(r"(apikey=)[^&\s'\"]+", r"\1<key>", text)
+
+
 def _authorised(header: str) -> bool:
     for name in ("FORECAST_REFRESH_SECRET", "CRON_SECRET"):
         secret = os.environ.get(name)
@@ -58,8 +67,9 @@ class handler(BaseHTTPRequestHandler):
         q = {k: v[-1] for k, v in parse_qs(urlparse(self.path).query).items()}
         try:
             import refresh
-            if q.get("dry") == "1":
+            if q.get("dry") == "1":  # open_meteo_tier: check this after adding OPEN_METEO_API_KEY
                 return self._send(200, {"dry": True, "engine_version": refresh.fe.__version__,
+                                        "open_meteo_tier": "customer (API key set)" if os.environ.get("OPEN_METEO_API_KEY") else "free (non-commercial)",
                                         "mapper_version": refresh.MAPPER_VERSION, "spots": len(refresh.fe.SPOTS),
                                         "python": sys.version.split()[0]})
             trigger = "vercel-cron" if "vercel-cron" in self.headers.get("user-agent", "") else q.get("trigger", "http")
@@ -68,8 +78,8 @@ class handler(BaseHTTPRequestHandler):
                 out["revalidate"] = _revalidate(self.headers.get("x-forwarded-host") or self.headers.get("host", ""))
             return self._send(200 if out.get("skipped") or out.get("status") != "failed" else 502, out)
         except Exception as e:
-            traceback.print_exc()
-            return self._send(500, {"error": f"{type(e).__name__}: {str(e)[:300]}"})
+            print(_scrub(traceback.format_exc()), file=sys.stderr)
+            return self._send(500, {"error": _scrub(f"{type(e).__name__}: {e}")[:300]})
 
     def do_GET(self):
         self._run()

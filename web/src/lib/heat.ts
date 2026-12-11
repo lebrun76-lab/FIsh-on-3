@@ -6,7 +6,7 @@
 // coastline is kept, and the land is drawn over it, so it shows on the sea only.
 import type { Rating } from "./types";
 import { ratingFor } from "./call";
-import { ISLAND_BOUNDS, NZ_LAND_PATH, project } from "./nzmap";
+import { ISLAND_BOUNDS, islandLandPath, project } from "./nzmap";
 
 /** Band colours: the same flat greens to red as the rating dots (Tailwind 500/400). */
 export const BAND_RGB: Record<Rating, [number, number, number]> = { great: [16, 185, 129], good: [132, 204, 22], marginal: [251, 191, 36], poor: [244, 63, 94] };
@@ -17,6 +17,8 @@ export const COAST_KM = 35;
 export const FULL_KM = 40, FADE_KM = 120, FAR_ALPHA = 0.6;
 /** Neighbours blend where the two distances differ by less than this (about BLEND_KM/2 either side of the halfway line). */
 export const BLEND_KM = 8;
+/** Across Cook Strait the other island's coast is cleared of shading out to this far. */
+export const OTHER_COAST_KM = 12;
 /** Map units per grid cell (1 unit = 0.01 deg of longitude, about 0.8 to 0.9 km here). */
 const CELL = 2;
 
@@ -102,8 +104,13 @@ export function buildField(island: "North" | "South", src: HeatSource[]): HeatFi
   if (m) {
     m.setTransform(1 / CELL, 0, 0, 1 / CELL, -x0 / CELL, -y0 / CELL);
     m.lineWidth = (2 * COAST_KM) / kpu; m.lineJoin = "round"; m.lineCap = "round";
-    const land = new Path2D(NZ_LAND_PATH);
+    // Only this island's coast: the North Island view used to shade the top of the South Island.
+    const land = new Path2D(islandLandPath(island));
     m.stroke(land); m.fill(land);
+    const other = new Path2D(islandLandPath(island === "North" ? "South" : "North"));
+    m.globalCompositeOperation = "destination-out";
+    m.lineWidth = (2 * OTHER_COAST_KM) / kpu;
+    m.stroke(other); m.fill(other);
     ctx.globalCompositeOperation = "destination-in";
     ctx.drawImage(mask, 0, 0);
   }

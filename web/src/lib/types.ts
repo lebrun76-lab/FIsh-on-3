@@ -69,7 +69,7 @@ export interface TideEvent {
 
 export interface FishingWindow {
   id?: string;                  // engine 2.4: "hauraki_gulf:<start>/<end>", stable across runs, new id if the window shifts. Missing on older output
-  target_species?: string[];    // engine 2.4: species this window suits. Missing on older output
+  target_species?: string | string[] | null; // engine 2.4+: the species the advice names (a string, or null). Missing on older output. Use speciesList()
   start: string;
   end: string;
   score: number;
@@ -224,3 +224,7 @@ export interface SpotForecast {
   tide_series?: { time: string; height_m: number }[];
   warnings?: string[];
 }
+
+/** Engine target_species (a string since 2.4; the site once assumed an array) as the text[] the database stores. */
+export const speciesList = (x: string | string[] | null | undefined): string[] | null =>
+  x == null ? null : Array.isArray(x) ? (x.length ? x : null) : x.trim() ? [x.trim()] : null;

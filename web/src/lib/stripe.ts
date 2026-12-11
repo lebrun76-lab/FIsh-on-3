@@ -1,41 +1,27 @@
-// Stripe for the prototype, server side only. TEST MODE ONLY.
-// Keys, in order: STRIPE_TEST_SECRET_KEY (written to the gitignored .env.local from the Stripe CLI's
-// test-mode key by scripts/stripe-env.ts), then STRIPE_SECRET_KEY.
-// - No key: mock mode. Calls are answered in memory with Stripe-shaped objects, nothing leaves the box.
-// - sk_test_/rk_test_: real test-mode calls through the Stripe SDK (one StripeClient, pinned API version).
-// - Any live key (sk_live_, rk_live_) in either variable: refused, even if a test key is also set.
-//   Key values are never logged or returned; errors name the variable only.
+// Stripe, server side only. Which key (live, test or mock) is decided in stripe-keys.ts:
+// live keys only run on the Vercel Production deployment, from STRIPE_LIVE_SECRET_KEY.
+// Key values are never logged or returned; errors name the variable only.
 import crypto from "node:crypto";
 import Stripe from "stripe";
 import { NO_END } from "./pause";
 import { serviceHeaders, serviceRole } from "./supabase/config";
+import { resolveStripeKey, type StripeMode } from "./stripe-keys";
+export { KEY_VARS, LIVE_KEY_VAR, isLiveKey, resolveStripeKey, type StripeMode } from "./stripe-keys";
 
 export const STRIPE_API_VERSION = "2026-09-30.endive" as const;
-export const KEY_VARS = ["STRIPE_TEST_SECRET_KEY", "STRIPE_SECRET_KEY"] as const;
-export type StripeMode = "mock" | "test";
-export const isLiveKey = (k: string) => /(^|[^a-z])(sk|rk|pk)_live_/i.test(k.trim());
-
-/** Which key to use. Throws on any live key, or on a value that is not a test secret key. */
-export function resolveStripeKey(env: Record<string, string | undefined> = process.env): { mode: "mock" } | { mode: "test"; key: string; from: (typeof KEY_VARS)[number] } {
-  for (const name of KEY_VARS) {
-    const k = env[name];
-    if (k && isLiveKey(k)) throw new Error(`Refusing the live Stripe key in ${name}. This prototype only runs in test mode. Remove it and roll it in the Stripe Dashboard.`);
-  }
-  for (const name of KEY_VARS) {
-    const k = env[name]?.trim();
-    if (!k) continue;
-    if (!/^(sk|rk)_test_/.test(k)) throw new Error(`${name} is not a Stripe test-mode secret key (sk_test_ or rk_test_)`);
-    return { mode: "test", key: k, from: name };
-  }
-  return { mode: "mock" };
-}
 export const stripeMode = (): StripeMode => resolveStripeKey().mode;
+/** Real Stripe calls (test or live), as opposed to the in-memory mock. */
+export const stripeLive = () => stripeMode() === "live";
+
+/** Live account objects (acct_1UUYhwCuajdRSWMV), set up 26 Oct 2026. Test mode looks prices up by lookup_key. */
+export const LIVE_PRICE_IDS = { month: "price_1UUxn1CuajdRSWMV2O1bPHkY", year: "price_1UUxn2CuajdRSWMV1XXj42uE" } as const;
+export const LIVE_PORTAL_CONFIG = "bpc_1UUxnICuajdRSWMV0WNQkkbp";
 
 const gc = globalThis as unknown as { __stripe?: { key: string; client: Stripe } };
-/** The one StripeClient for test mode. Throws in mock mode. */
+/** The one StripeClient (test or live). Throws in mock mode. */
 export function stripeClient(): Stripe {
   const r = resolveStripeKey();
-  if (r.mode !== "test") throw new Error("Stripe is in mock mode (no test key set)");
+  if (r.mode === "mock") throw new Error("Stripe is in mock mode (no key set)");
   if (gc.__stripe?.key !== r.key) gc.__stripe = { key: r.key, client: new Stripe(r.key, { apiVersion: STRIPE_API_VERSION, maxNetworkRetries: 2, appInfo: { name: "salt-supply-web", version: "0.1.0" } }) };
   return gc.__stripe.client;
 }
@@ -141,6 +127,7 @@ const sbHeaders = (key: string) => ({ ...serviceHeaders(key), "Content-Type": "a
 /** Write the sync with the Supabase service role (bypasses RLS), or keep it in memory without Supabase. */
 export async function saveSync(s: SubscriptionSync): Promise<"supabase" | "mock"> {
   const sr = serviceRole();
+  if (!sr && stripeMode() === "live") throw new Error("Supabase service role not configured; live billing state can't be saved"); // 5xx, Stripe retries
   if (!sr) {
     const prevUser = s.subscription.user_id ?? mockSynced.find((x) => x.subscription.stripe_sub_id === s.subscription.stripe_sub_id)?.subscription.user_id;
     mockSynced.push(prevUser ? { ...s, subscription: { ...s.subscription, user_id: prevUser } } : s);
@@ -162,6 +149,7 @@ export async function saveSync(s: SubscriptionSync): Promise<"supabase" | "mock"
 /** invoice.paid / invoice.payment_failed: record the latest invoice outcome on the subscription row. */
 export async function saveInvoice(subId: string, status: "paid" | "payment_failed", invoiceId: string): Promise<"supabase" | "mock"> {
   const sr = serviceRole();
+  if (!sr && stripeMode() === "live") throw new Error("Supabase service role not configured; live billing state can't be saved");
   if (!sr) { mockInvoices.push({ subId, status, invoiceId }); return "mock"; }
   const r = await fetch(`${sr.url}/rest/v1/subscriptions?stripe_sub_id=eq.${encodeURIComponent(subId)}`, { method: "PATCH", headers: sbHeaders(sr.key), body: JSON.stringify({ latest_invoice_id: invoiceId, latest_invoice_status: status, updated_at: new Date().toISOString() }) });
   if (!r.ok) throw new Error(`subscriptions invoice update ${r.status}`);

@@ -22,7 +22,7 @@ export async function billingUser(body: unknown): Promise<BillingUser | null> {
 /** Stripe customer for a user: subscriptions.stripe_customer_id with Supabase, else the in-memory sync (or the test-clock hook). */
 export async function customerIdFor(userId: string): Promise<string | undefined> {
   if (serviceRole()) return (await subscriptionRow(userId))?.stripe_customer_id ?? undefined;
-  return mockStateFor(userId)?.subscription.stripe_customer_id ?? (stripeMode() === "test" ? process.env.STRIPE_TEST_CUSTOMER_ID || undefined : undefined);
+  return mockStateFor(userId)?.subscription.stripe_customer_id ?? (stripeMode() === "test" ? process.env.STRIPE_TEST_CUSTOMER_ID || undefined : undefined); // test-mode hook only
 }
 
 /** The user's Stripe subscription id for pause / resume. */
@@ -32,7 +32,7 @@ export async function subscriptionIdFor(userId: string): Promise<string | null> 
     return row?.stripe_sub_id && !["canceled", "incomplete_expired"].includes(row.status) ? row.stripe_sub_id : null;
   }
   if (stripeMode() === "mock") return "sub_mock_prototype";
-  if (process.env.STRIPE_TEST_SUBSCRIPTION_ID) return process.env.STRIPE_TEST_SUBSCRIPTION_ID;
+  if (stripeMode() === "test" && process.env.STRIPE_TEST_SUBSCRIPTION_ID) return process.env.STRIPE_TEST_SUBSCRIPTION_ID;
   const mine = mockSynced.filter((s) => s.subscription.user_id === userId);
   return [...(mine.length ? mine : mockSynced)].reverse().find((s) => !["canceled", "incomplete_expired"].includes(s.subscription.status))?.subscription.stripe_sub_id ?? null;
 }

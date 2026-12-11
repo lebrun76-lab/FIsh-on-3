@@ -40,7 +40,7 @@ export function SpotsBrowser({ spots }: { spots: SpotSummary[] }) {
           {(["list", "map"] as const).map((v) => <button key={v} onClick={() => setView(v)} aria-pressed={view === v} className={`rounded-full px-3 py-1 capitalize ${view === v ? "bg-ocean-700 text-white" : ""}`}>{v}</button>)}
         </div>
       </div>
-      {view === "map" ? <SpotMap spots={mapSpots} island={shownIsland} favourites={favourites} days={isPaid(plan) ? 7 : 1} /> : (
+      {view === "map" ? <><div data-no-contours="all" hidden /><SpotMap spots={mapSpots} island={shownIsland} favourites={favourites} days={isPaid(plan) ? 7 : 1} /></> : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{shown.map((s) => <SpotCard key={s.id} s={s} />)}{!shown.length && <p className="text-slate-500">No spots match “{q}”.</p>}</div>
       )}
     </div>
